@@ -71,6 +71,10 @@ class handler(BaseHTTPRequestHandler):
                 from workflow.providers import create_agent, discard_created
                 key=credentials(payload,'retell'); rate(store,token,action,payload.get('key_mode')=='shared')
                 hook_base=os.getenv('PUBLIC_BASE_URL','').rstrip('/')
+                # Preview agents must call their own deployment, never the production backend.
+                preview_host=os.getenv('VERCEL_URL','') if os.getenv('VERCEL_ENV')=='preview' else ''
+                if preview_host and preview_host.endswith('.vercel.app') and '/' not in preview_host:
+                    hook_base='https://'+preview_host
                 parsed=urlsplit(hook_base)
                 if parsed.scheme!='https' or not parsed.hostname or parsed.path or parsed.query or parsed.fragment: raise StorageUnavailable('The booking callback is not configured.')
                 hook_token=secrets.token_urlsafe(32)
