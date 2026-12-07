@@ -10,7 +10,7 @@ Requires Python 3.11+ and internet access. In a terminal in this folder:
 cd ..
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-local.txt
 cp -n .env.example .env
 nano .env
 cd project-1-url-to-voice

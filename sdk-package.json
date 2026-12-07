@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "retell-client-js-sdk": "^3.0.1"
+  }
+}

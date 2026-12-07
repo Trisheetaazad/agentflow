@@ -1,1 +1,1 @@
-{"framework":null,"outputDirectory":"public"}
+{"framework":null,"outputDirectory":"public","functions":{"api/*.py":{"maxDuration":60}}}
