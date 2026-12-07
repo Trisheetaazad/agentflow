@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Voice Studio — Try a conversation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f5f7f2;color:#173b30;font-family:'DM Sans',sans-serif} .wrap{max-width:1150px;margin:auto;padding:32px 28px 70px}nav{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #dce5dc;padding-bottom:24px}.brand{font-family:Manrope,sans-serif;font-weight:800;letter-spacing:-.04em}.brand span{display:inline-grid;place-items:center;background:#193f32;color:#d7f5dd;border-radius:50%;width:32px;height:32px;margin-right:10px}.tag{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#5d7868;font-weight:700}.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:70px;align-items:center;padding:96px 0 75px}.eyebrow{font-size:11px;letter-spacing:.17em;text-transform:uppercase;font-weight:700;color:#59856f}h1,h2{font-family:Manrope,sans-serif;letter-spacing:-.055em}h1{font-size:clamp(44px,6vw,76px);line-height:1.06;margin:22px 0}p{color:#60756a;line-height:1.7;font-size:17px}.badge{display:inline-flex;background:#e5eee2;padding:10px 15px;border-radius:50px;color:#365f49;font-size:13px;font-weight:600}.card{background:#173f32;color:white;border-radius:24px;padding:36px;box-shadow:0 28px 60px #1d40301c}.card .eyebrow{color:#a8d8b1}.orb{width:100px;height:100px;margin:35px auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d7fad7,#83bd92 45%,#326b50 75%);box-shadow:0 0 0 20px #ffffff09,0 0 0 40px #ffffff06}.card h2{text-align:center;font-size:24px}.card p{text-align:center;color:#c8d9ca;font-size:14px}.status{border-top:1px solid #ffffff25;padding-top:18px;margin-top:24px;text-align:center;color:#d0e5d0;font-size:13px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.step{background:#fff;border:1px solid #e3eae3;border-radius:16px;padding:23px}.step b{font-family:Manrope,sans-serif}.step p{font-size:14px;margin-bottom:0}footer{border-top:1px solid #dce5dc;margin-top:70px;padding-top:20px;color:#71847a;font-size:13px} @media(max-width:760px){.hero{grid-template-columns:1fr;gap:35px;padding:65px 0 45px}.steps{grid-template-columns:1fr}nav .tag{display:none}}
+  </style>
+</head>
+<body><main class="wrap">
+  <nav><div class="brand"><span>◉</span> Voice Studio</div><div class="tag">A voice agent demonstration</div></nav>
+  <section class="hero"><div><div class="eyebrow">A more human first hello</div><h1>Go ahead,<br>say hello.</h1><p>Experience how an AI voice assistant can answer questions using information from a business website.</p><div class="badge">● &nbsp; Browser-based voice demo</div></div>
+  <div class="card"><div class="eyebrow">Voice experience</div><div class="orb" aria-hidden="true"></div><h2>Your demo is ready to explore</h2><p>Use the voice button on this page, allow microphone access, and ask a question.</p><div class="status" id="status" role="status">Loading voice experience…</div></div></section>
+  <div class="steps"><div class="step"><div class="eyebrow">01 / Connect</div><p><b>Allow your microphone</b><br>Your browser will ask for permission.</p></div><div class="step"><div class="eyebrow">02 / Ask</div><p><b>Start a conversation</b><br>Try asking about services or hours.</p></div><div class="step"><div class="eyebrow">03 / Discover</div><p><b>See it in action</b><br>Explore how it responds to questions.</p></div></div>
+  <footer>This is an independent demonstration, not an official business service. No appointments are booked or follow-ups sent.</footer>
+</main>
+<script src="config.js"></script>
+<script>
+  const status = document.getElementById('status');
+  if (window.VOICE_DEMO && window.VOICE_DEMO.publicKey && window.VOICE_DEMO.agentId) {
+    const widget = document.createElement('script');
+    widget.id = 'retell-widget'; widget.type = 'module';
+    widget.src = 'https://dashboard.retellai.com/retell-widget-v2.js';
+    widget.dataset.voicePublicKey = window.VOICE_DEMO.publicKey;
+    widget.dataset.voiceAgentId = window.VOICE_DEMO.agentId;
+    widget.dataset.title = 'Voice Studio demo'; widget.dataset.fabText = 'Start voice demo';
+    widget.dataset.color = '#173f32';
+    widget.onerror = () => { status.textContent = 'The voice widget could not load. Check your connection and try again.'; };
+    document.head.appendChild(widget);
+    status.textContent = 'Use the voice button to start a conversation.';
+  } else { status.textContent = 'Demo setup is incomplete. Ask the owner to configure the voice experience.'; }
+</script></body></html>
