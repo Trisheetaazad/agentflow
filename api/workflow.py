@@ -37,6 +37,7 @@ class handler(BaseHTTPRequestHandler):
         raw=json.dumps(data,separators=(',',':')).encode()
         self.send_response(status); self.send_header('Content-Type','application/json; charset=utf-8'); self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff'); self.end_headers(); self.wfile.write(raw)
     def do_POST(self):
+        stage='request'
         try:
             size=int(self.headers.get('Content-Length','0'))
             if not 0<size<=MAX_REQUEST: return self.respond(413,{'error':'Request is too large or empty.'})
@@ -54,7 +55,11 @@ class handler(BaseHTTPRequestHandler):
                 from workflow.safe_fetch import read_page
                 from workflow.providers import extract_profile
                 key=credentials(payload,'gemini'); rate(store,token,action,payload.get('key_mode')=='shared')
-                site=read_page(str(payload.get('url','')).strip()); profile=extract_profile(site,key)
+                stage='website_read'
+                site=read_page(str(payload.get('url','')).strip())
+                stage='gemini_extraction'
+                profile=extract_profile(site,key)
+                stage='session_update'
                 with store.locked_session(token) as state:
                     if state.get('agent_id') or state.get('creating'): raise ValueError('Start a new session to build another agent.')
                     state['profile']=profile; state['reviewed']=False
@@ -113,4 +118,4 @@ class handler(BaseHTTPRequestHandler):
             raise ValueError('Unknown action.')
         except StorageUnavailable as exc: return self.respond(503,{'error':str(exc)})
         except (ValueError,TypeError,KeyError) as exc: return self.respond(400,{'error':str(exc)[:250]})
-        except Exception: return self.respond(502,{'error':'A provider could not complete the request. Check the keys, limits, and try again.'})
+        except Exception as exc: return self.respond(502,{'error':'The operation could not be completed. Check the keys, limits, and try again.','stage':stage,'error_type':type(exc).__name__})
