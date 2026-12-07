@@ -2,7 +2,7 @@
 const bookings = [];
 const optedOut = new Set();
 const views = document.querySelectorAll('.view');
-function showView(id) { if (![...views].some(view => view.id === id)) return; views.forEach(view => view.hidden = view.id !== id); }
+function showView(id) { if (![...views].some(view => view.id === id)) return; views.forEach(view => view.hidden = view.id !== id); document.querySelectorAll('nav button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === id))); }
 document.querySelectorAll('nav button').forEach(button => button.addEventListener('click', () => { location.hash = button.dataset.view; showView(button.dataset.view); }));
 window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
 showView(location.hash.slice(1));
