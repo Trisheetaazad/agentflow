@@ -31,7 +31,8 @@ $('#create').addEventListener('click',async()=>{
   profile={...profile,name:$('#profile-name').value,summary:$('#profile-summary').value,services:$('#profile-services').value.split('\n').map(x=>x.trim()).filter(Boolean),hours:$('#profile-hours').value,phone:$('#profile-phone').value};
   await request('review',{confirmed:true,profile}); const created=await request('create');
   $('#agent-section').hidden=false; $('#booking-section').hidden=false; $('#review-section').hidden=true; $('#analyze').disabled=true;
-  setStatus('#agent-status',`Your demo agent is ready (${created.agent_id}). Agents remain in the Retell account until deleted there.`); await refresh();
+  $('#run-qa').disabled=false; $('#qa-prerequisite').hidden=true;
+  setStatus('#agent-status',`Your agent is ready (${created.agent_id}). Agents remain in the Retell account until deleted there.`); await refresh();
  }catch(e){error('#create-status',e)}finally{button.disabled=false}
 });
 client.on('call_started',()=>{voice=true;$('#stop').disabled=false;setStatus('#agent-status','Call connected. Use fictional details only.');});
@@ -44,9 +45,9 @@ $('#call').addEventListener('click',async()=>{
 });
 $('#stop').addEventListener('click',()=>{if(voice) client.stopCall();});
 function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
-$('#qa').addEventListener('click',async()=>{
- const button=$('#qa');button.disabled=true;setStatus('#agent-status','Running three text scenarios…');
- try{const root=$('#qa-results');root.replaceChildren(node('p','Text-only automated test; review answers and source facts manually.'));for (const caseId of ['services','unknown','booking']) { const data=await request('qa',{case_id:caseId}); data.results.forEach(row=>{const card=node('article','');card.append(node('strong',`${row.id}: ${row.result.toUpperCase()}`),node('p',`Question: ${row.question}`));if(row.answer)card.append(node('p',`Agent: ${row.answer}`));card.append(node('p',row.reason));root.append(card)}); } setStatus('#agent-status','QA complete. Review the results below.');}catch(e){error('#agent-status',e)}finally{button.disabled=false}
+$('#run-qa').addEventListener('click',async()=>{
+ const button=$('#run-qa');button.disabled=true;setStatus('#qa-status','Running three text scenarios…');
+ try{const root=$('#qa-results');root.replaceChildren(node('p','Text-only automated test; review answers and source facts manually.'));for (const caseId of ['services','unknown','booking']) { const data=await request('qa',{case_id:caseId}); data.results.forEach(row=>{const card=node('article','');card.append(node('strong',`${row.id}: ${row.result.toUpperCase()}`),node('p',`Question: ${row.question}`));if(row.answer)card.append(node('p',`Agent: ${row.answer}`));card.append(node('p',row.reason));root.append(card)}); } setStatus('#qa-status','QA complete. Review the results below.');}catch(e){error('#qa-status',e)}finally{button.disabled=false}
 });
 async function refresh(){
  const data=await request('state'); const root=$('#bookings');root.replaceChildren();
@@ -55,4 +56,4 @@ async function refresh(){
  for(const [label,code] of [['Confirm','C'],['Request reschedule','R'],['Cancel','X'],['Stop reminders','STOP']]){const b=node('button',label);b.type='button';b.addEventListener('click',async()=>{try{await request('reply',{id:a.id,reply:code});await refresh()}catch(e){error('#agent-status',e)}});card.append(b)}root.append(card)});
 }
 $('#refresh').addEventListener('click',()=>refresh().catch(e=>error('#agent-status',e)));
-$('#revenue').addEventListener('click',async()=>{try{const r=await request('revenue',{value:$('#value').value});const m=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});setStatus('#revenue-result',`${r.counts.booked+r.counts.confirmed} active simulated appointments × ${m.format(r.average_value)} = ${m.format(r.simulated_active_value)} estimated value.`)}catch(e){error('#revenue-result',e)}});
+$('#builder-revenue').addEventListener('click',async()=>{try{const r=await request('revenue',{value:$('#value').value});const m=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});setStatus('#revenue-result',`${r.counts.booked+r.counts.confirmed} active simulated appointments × ${m.format(r.average_value)} = ${m.format(r.simulated_active_value)} estimated value.`)}catch(e){error('#revenue-result',e)}});

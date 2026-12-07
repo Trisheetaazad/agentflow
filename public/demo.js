@@ -2,10 +2,16 @@
 const bookings = [];
 const optedOut = new Set();
 const views = document.querySelectorAll('.view');
-function showView(id) { if (![...views].some(view => view.id === id)) return; views.forEach(view => view.hidden = view.id !== id); document.querySelectorAll('nav button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === id))); }
-document.querySelectorAll('nav button').forEach(button => button.addEventListener('click', () => { location.hash = button.dataset.view; showView(button.dataset.view); }));
-window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
-showView(location.hash.slice(1));
+function showView(id) { if (![...views].some(view => view.id === id)) return; views.forEach(view => view.hidden = view.id !== id); document.querySelectorAll('.sidebar nav button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === id))); }
+function selectedView() { return new URLSearchParams(location.hash.slice(1)).get('view') || location.hash.slice(1); }
+function navigateToView(id) { if (![...views].some(view => view.id === id)) return; history.pushState({view:id}, '', `#view=${encodeURIComponent(id)}`); showView(id); }
+document.querySelectorAll('.sidebar nav button').forEach(button => button.addEventListener('click', () => navigateToView(button.dataset.view)));
+document.querySelectorAll('[data-open-view]').forEach(button => button.addEventListener('click', () => navigateToView(button.dataset.openView)));
+const requestedView = selectedView();
+const initialView = [...views].some(view => view.id === requestedView) ? requestedView : 'booking';
+showView(initialView);
+if (location.hash && location.hash !== `#view=${initialView}`) history.replaceState({view:initialView}, '', `#view=${initialView}`);
+window.addEventListener('popstate', () => { const id = selectedView(); showView([...views].some(view => view.id === id) ? id : 'booking'); });
 const book = document.querySelector('#book');
 const inputTime = book.elements.time;
 const tomorrow = new Date(Date.now() + 2 * 86400000);
