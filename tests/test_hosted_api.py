@@ -71,4 +71,38 @@ class FlowTest(unittest.TestCase):
             self.assertEqual(self.post(self.api_server,{'action':'reply','session':token,'id':result['appointment_id'],'reply':'X'})[1]['status'],'cancelled')
             self.assertEqual(self.post(self.api_server,{'action':'revenue','session':token,'value':150})[1]['simulated_active_value'],0)
 
+    def test_portfolio_callback_requires_consent_and_emails_only_once(self):
+        FakeStore.states={};FakeStore.data={};FakeStore.n=0
+        token=FakeStore().create(); key=FakeStore().key(token); hook='h'*43
+        FakeStore.states[key].update({
+            'profile':{'source_url':'https://trisheetaazad.github.io/portfolio/'},
+            'agent_id':'portfolio_agent',
+            'hook_token':hook,
+        })
+        FakeStore().register_hook(hook,token)
+        payload={
+            'call':{'agent_id':'portfolio_agent','call_id':'portfolio-call'},
+            'args':{
+                'name':'Visitor Example',
+                'phone':'5550100',
+                'start':(datetime.now(timezone.utc)+timedelta(days=2)).isoformat(),
+            },
+        }
+        with patch.object(callback,'Store',FakeStore),patch('workflow.booking_requests.send_portfolio_booking_email') as send:
+            status,_=self.post(self.hook_server,payload,{'Authorization':'Bearer '+hook})
+            self.assertEqual(status,400)
+            self.assertEqual(FakeStore.states[key]['appointments'],[])
+            payload['args']['consent']=True
+            status,result=self.post(self.hook_server,payload,{'Authorization':'Bearer '+hook})
+            self.assertEqual(status,200)
+            self.assertEqual(result['status'],'consultation request emailed')
+            self.assertIn('not a confirmed appointment',result['notice'])
+            appointment=FakeStore.states[key]['appointments'][0]
+            self.assertEqual(appointment['status'],'pending_confirmation')
+            self.assertEqual(appointment['email_status'],'sent')
+            duplicate_status,duplicate=self.post(self.hook_server,payload,{'Authorization':'Bearer '+hook})
+            self.assertEqual(duplicate_status,200)
+            self.assertEqual(duplicate['appointment_id'],result['appointment_id'])
+            send.assert_called_once()
+
 if __name__=='__main__':unittest.main()

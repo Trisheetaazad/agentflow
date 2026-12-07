@@ -7,6 +7,13 @@ import secrets
 
 from workflow.store import Store, StorageUnavailable
 from workflow import booking
+from workflow.booking_email import (
+    BookingEmailDeliveryError,
+    BookingEmailNotConfigured,
+    gmail_is_configured,
+    is_portfolio_source,
+)
+from workflow.booking_requests import notify_owner, register_request
 
 MAX_REQUEST=65536
 
@@ -50,7 +57,8 @@ class handler(BaseHTTPRequestHandler):
                 return self.respond(200,{'session':store.create()})
             token=payload.get('session',''); state=store.load(token)
             if action=='state':
-                return self.respond(200,{'profile':state.get('profile'),'agent_ready':bool(state.get('agent_id')),'appointments':state['appointments']})
+                portfolio_agent=is_portfolio_source((state.get('profile') or {}).get('source_url',''))
+                return self.respond(200,{'profile':state.get('profile'),'reviewed':bool(state.get('reviewed')),'agent_ready':bool(state.get('agent_id')),'appointments':state['appointments'],'is_portfolio_agent':portfolio_agent,'booking_email_ready':portfolio_agent and gmail_is_configured()})
             if action=='extract':
                 from workflow.safe_fetch import read_page
                 from workflow.providers import extract_profile
@@ -85,6 +93,9 @@ class handler(BaseHTTPRequestHandler):
                 hook_token=secrets.token_urlsafe(32)
                 with store.locked_session(token) as state:
                     if not state.get('reviewed') or state.get('agent_id') or state.get('creating'): raise ValueError('Review the profile or start a new session.')
+                    portfolio_agent=is_portfolio_source((state.get('profile') or {}).get('source_url',''))
+                    if portfolio_agent and not gmail_is_configured():
+                        raise BookingEmailNotConfigured('Configure server-side Gmail OAuth in Vercel before creating the portfolio agent.')
                     state['creating']=True; state['hook_token']=hook_token; profile=state['profile']
                 resources=None
                 try:
@@ -110,12 +121,42 @@ class handler(BaseHTTPRequestHandler):
                 if not state.get('agent_id'): raise ValueError('Create an agent first.')
                 rk=credentials(payload,'retell'); gk=credentials(payload,'gemini');rate(store,token,action,payload.get('key_mode')=='shared')
                 return self.respond(200,{'results':run_qa(state['agent_id'],state['profile'],rk,gk,payload.get('case_id')),'notice':'Text-only automated test; review answers and source facts manually.'})
+            if action=='book':
+                if not state.get('agent_id'): raise ValueError('Create an agent first.')
+                portfolio_agent=is_portfolio_source((state.get('profile') or {}).get('source_url',''))
+                if portfolio_agent and payload.get('consent') is not True:
+                    raise ValueError('Consent is required before emailing the consultation request.')
+                store.limit('booking_request',token,10,86400)
+                if portfolio_agent:
+                    store.limit('portfolio_booking','global',20,86400)
+                item=booking.appointment(payload.get('name',''),payload.get('phone',''),payload.get('start',''),payload.get('call_id',''))
+                if portfolio_agent:
+                    item.update(status='pending_confirmation',reminders=[])
+                with store.locked_session(token) as current:
+                    if current.get('agent_id')!=state.get('agent_id'):
+                        raise ValueError('The agent session changed. Refresh and try again.')
+                    saved=register_request(current,item,notify_owner=portfolio_agent)
+                if portfolio_agent:
+                    email_status=notify_owner(store,store.key(token),saved['id'])
+                    if email_status!='sent':
+                        return self.respond(503,{'error':'The request is saved, but its email notification is still processing.'})
+                    return self.respond(200,{'status':'consultation request emailed','appointment_id':saved['id'],'email_status':email_status,'notice':'This is a request, not a confirmed appointment. Trisheeta will contact the visitor to confirm availability.'})
+                return self.respond(200,{'status':'simulated booking created','appointment_id':saved['id'],'notice':'Demo only. No real appointment or message was created.'})
+            if action=='retry_email':
+                portfolio_agent=is_portfolio_source((state.get('profile') or {}).get('source_url',''))
+                if not portfolio_agent or not state.get('agent_id'):
+                    raise ValueError('Email retry is available only for the portfolio agent.')
+                store.limit('portfolio_booking_retry',token,5,86400)
+                status=notify_owner(store,store.key(token),payload.get('id'))
+                return self.respond(200,{'email_status':status})
             if action=='reply':
                 with store.locked_session(token) as state: result=booking.reply(state,payload.get('id'),payload.get('reply'))
                 return self.respond(200,{'status':result})
             if action=='revenue':
                 return self.respond(200,booking.revenue(state,payload.get('value',0)))
             raise ValueError('Unknown action.')
+        except BookingEmailNotConfigured as exc: return self.respond(503,{'error':str(exc)})
+        except BookingEmailDeliveryError as exc: return self.respond(502,{'error':str(exc)})
         except StorageUnavailable as exc: return self.respond(503,{'error':str(exc)})
         except (ValueError,TypeError,KeyError) as exc: return self.respond(400,{'error':str(exc)[:250]})
         except Exception as exc: return self.respond(502,{'error':'The operation could not be completed. Check the keys, limits, and try again.','stage':stage,'error_type':type(exc).__name__})

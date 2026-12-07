@@ -29,6 +29,18 @@ class BookingTests(unittest.TestCase):
     def test_requires_future_and_timezone(self):
         for date in ('2026-01-03T12:00:00','2025-01-01T12:00:00Z','invalid'):
             with self.assertRaises(booking.BookingError): self.make(start=date)
+    def test_portfolio_requests_are_not_bookings_until_manually_confirmed(self):
+        start=(datetime.now(timezone.utc)+timedelta(days=3)).isoformat()
+        first=self.make('portfolio-1',start); first.update(status='pending_confirmation',reminders=[])
+        second=self.make('portfolio-2',start); second.update(status='pending_confirmation',reminders=[])
+        booking.add(self.state,first); booking.add(self.state,second)
+        estimate=booking.revenue(self.state,150)
+        self.assertEqual(estimate['counts']['pending_confirmation'],2)
+        self.assertEqual(estimate['simulated_active_value'],0)
+        self.assertEqual(estimate['estimated_request_value'],300)
+        self.assertEqual(booking.reply(self.state,first['id'],'C'),'confirmed')
+        self.assertEqual(len(first['reminders']),3)
+        self.assertEqual(booking.revenue(self.state,150)['simulated_active_value'],150)
 
 class FetchTests(unittest.TestCase):
     @patch('workflow.safe_fetch.socket.getaddrinfo')
